@@ -1,5 +1,4 @@
-import dotenv from "dotenv";
-dotenv.config();
+import "dotenv/config";
 import { WebSocketServer } from "ws";
 import cookieParser from "cookie-parser";
 import { app } from "./app";
@@ -7,7 +6,9 @@ import { hocuspocus } from "./hocuspocus";
 import { getChildLogger } from "./utils/logger";
 import { connectToDb } from "./db/document.db";
 import { verifyAccessToken } from "./service/jwt.service";
+import { rabbitMQ } from "./config/rabbitmq.config";
 
+rabbitMQ.connect();
 connectToDb();
 
 const logger = getChildLogger("SyncWriteServer");

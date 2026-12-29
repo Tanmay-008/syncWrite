@@ -1,4 +1,7 @@
 import amqp, { AmqpConnectionManager, ChannelWrapper, CreateChannelOpts } from 'amqp-connection-manager';
+import { getChildLogger } from '../utils/logger';
+
+const logger = getChildLogger('RabbitMQ');
 
 class RabbitMQClient {
     private connection: AmqpConnectionManager | null = null;
@@ -24,16 +27,16 @@ class RabbitMQClient {
 
         this.connection.on('connect', () => {
             this.isConnected = true;
-            console.log('[RabbitMQ] Connected');
+            logger.info(`Connected to ${config.hostname}:${config.port} (vhost: ${config.vhost})`);
         });
 
         this.connection.on('disconnect', ({ err }) => {
             this.isConnected = false;
-            console.error('[RabbitMQ] Disconnected:', err?.message || 'Unknown error');
+            logger.error(`Disconnected: ${err?.message || 'Unknown error'}`);
         });
 
         this.connection.on('connectFailed', ({ err }) => {
-            console.error('[RabbitMQ] Connect failed:', err?.message || err);
+            logger.error(`Connect failed: ${err?.message || err}`);
         });
 
         return this.connection;
@@ -55,7 +58,7 @@ class RabbitMQClient {
             await this.connection.close();
             this.connection = null;
             this.isConnected = false;
-            console.log('[RabbitMQ] Connection closed gracefully');
+            logger.info('Connection closed gracefully');
         }
     }
 }

@@ -1,11 +1,11 @@
-import { Request, Response, NextFunction, ErrorRequestHandler } from "express";
+import { ErrorRequestHandler } from "express";
 import { ApiError } from "../utils/ApiError";
 
 export const errorHandler: ErrorRequestHandler = (
     err,
-    req,
+    _req,
     res,
-    next
+    _next
 ) => {
     if (err instanceof ApiError) {
         return res.status(err.statusCode).json({
