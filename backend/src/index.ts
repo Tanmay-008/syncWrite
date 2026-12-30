@@ -7,8 +7,11 @@ import { getChildLogger } from "./utils/logger";
 import { connectToDb } from "./db/document.db";
 import { verifyAccessToken } from "./service/jwt.service";
 import { rabbitMQ } from "./config/rabbitmq.config";
+import { startAIReplyConsumer } from "./queues/consumer";
+import { handleAIReply } from "./service/agentReply.service";
 
 rabbitMQ.connect();
+startAIReplyConsumer(handleAIReply);
 connectToDb();
 
 const logger = getChildLogger("SyncWriteServer");

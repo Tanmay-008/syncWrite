@@ -9,6 +9,7 @@ import {
   ListOrdered,
   Undo2,
   Redo2,
+  Sparkles,
 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -210,7 +211,17 @@ function ToolbarGroup({ actions, editor }: { actions: ToolbarAction[]; editor: E
   );
 }
 
-export function EditorToolbar({ editor }: { editor: Editor | null }) {
+interface EditorToolbarProps {
+  editor: Editor | null;
+  isAIOpen?: boolean;
+  onToggleAI?: () => void;
+}
+
+export function EditorToolbar({
+  editor,
+  isAIOpen = false,
+  onToggleAI,
+}: EditorToolbarProps) {
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -261,6 +272,22 @@ export function EditorToolbar({ editor }: { editor: Editor | null }) {
         <ToolbarGroup actions={lists} editor={editor} />
         <Separator orientation="vertical" className="mx-1.5 h-6" />
         <ToolbarGroup actions={history} editor={editor} />
+
+        {onToggleAI && (
+          <button
+            type="button"
+            onClick={onToggleAI}
+            aria-pressed={isAIOpen}
+            className={`ml-auto inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+              isAIOpen
+                ? "border-indigo-200 bg-indigo-50 text-indigo-700"
+                : "border-slate-200 bg-white text-slate-700 hover:border-indigo-200 hover:bg-indigo-50/60 hover:text-indigo-700"
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+            <span>Ask AI</span>
+          </button>
+        )}
       </div>
     </div>
   );

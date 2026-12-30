@@ -1,4 +1,4 @@
-import { useMemo, useEffect } from "react";
+import { useMemo, useEffect, useState, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -14,6 +14,10 @@ import {
 import { EditorHeader } from "@/components/editor/EditorHeader";
 import { EditorToolbar } from "@/components/editor/EditorToolbar";
 import { EditorCanvas } from "@/components/editor/EditorCanvas";
+import { AISidebar } from "@/components/ai/AISidebar";
+import { AIBubbleMenu } from "@/components/ai/AIBubbleMenu";
+import { useAIBot } from "@/hooks/useAIBot";
+import type { AISelectionRange } from "@/types/ai";
 import type { ConnectionStatus } from "@/components/editor/ConnectionBadge";
 import type { Collaborator } from "@/components/editor/CollaboratorAvatars";
 import { getUserColor } from "@/utils/userSession";
@@ -109,6 +113,45 @@ export function SyncWriteEditor({
         [ydoc, provider]
     );
 
+    const {
+        messages,
+        isStreaming,
+        sendMessage,
+        cancelStream,
+        updateEditStatus,
+        clearMessages,
+    } = useAIBot();
+
+    const [isAISidebarOpen, setIsAISidebarOpen] = useState(false);
+    const [attachedSelection, setAttachedSelection] = useState<{
+        text: string;
+        range: AISelectionRange;
+    } | null>(null);
+
+    const handleAskFromSelection = useCallback(
+        (text: string, range: AISelectionRange) => {
+            setAttachedSelection({ text, range });
+            setIsAISidebarOpen(true);
+        },
+        []
+    );
+
+    const handleToggleAI = useCallback(() => {
+        setIsAISidebarOpen((prev) => {
+            const next = !prev;
+            if (next && editor && !editor.isDestroyed) {
+                const { from, to, empty } = editor.state.selection;
+                if (!empty && from !== to) {
+                    const selected = editor.state.doc.textBetween(from, to, " ").trim();
+                    if (selected) {
+                        setAttachedSelection({ text: selected, range: { from, to } });
+                    }
+                }
+            }
+            return next;
+        });
+    }, [editor]);
+
     if (!provider || !ydoc) {
         return (
             <div className="flex h-screen items-center justify-center text-slate-400">
@@ -148,9 +191,30 @@ export function SyncWriteEditor({
                 collaborators={collaborators}
                 currentUser={{ name: userSession.name, color: userSession.color }}
             />
-            <EditorToolbar editor={editor} />
-            <div className="flex-1 overflow-y-auto">
-                <EditorCanvas editor={editor} />
+            <EditorToolbar
+                editor={editor}
+                isAIOpen={isAISidebarOpen}
+                onToggleAI={handleToggleAI}
+            />
+            <div className="flex flex-1 overflow-hidden">
+                <div className="relative flex-1 overflow-y-auto">
+                    <AIBubbleMenu editor={editor} onAskAI={handleAskFromSelection} />
+                    <EditorCanvas editor={editor} />
+                </div>
+                <AISidebar
+                    isOpen={isAISidebarOpen}
+                    onClose={() => setIsAISidebarOpen(false)}
+                    documentId={docId}
+                    editor={editor}
+                    messages={messages}
+                    isStreaming={isStreaming}
+                    sendMessage={sendMessage}
+                    cancelStream={cancelStream}
+                    updateEditStatus={updateEditStatus}
+                    clearMessages={clearMessages}
+                    attachedSelection={attachedSelection}
+                    onClearSelection={() => setAttachedSelection(null)}
+                />
             </div>
         </div>
     );

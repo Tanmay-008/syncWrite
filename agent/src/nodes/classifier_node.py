@@ -17,5 +17,6 @@ def classifier_node(state: AgentState) -> dict[str, Literal["qa", "edit"]]:
     ])
 
     cleaned = res.text.strip(" \n\t\"'.,`").lower()
+    print("cleaned: ", cleaned)
     query_type: Literal["qa", "edit"] = "edit" if cleaned == "edit" else "qa"
     return {"query_type": query_type}

@@ -1,7 +1,7 @@
+import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { Document } from "../model/document.model";
 import { ApiError } from "../utils/ApiError";
-import { ApiResponse } from "../utils/ApiResponse";
 import { getChildLogger } from "../utils/logger";
 import { uploadToS3 } from "../utils/s3";
 import { xmlParser } from "../utils/xmlParser";
@@ -9,12 +9,18 @@ import { publishAIJob } from "../queues/producer";
 
 const logger = getChildLogger("AgentService");
 
-export const askAgentService = async (
+export interface AgentJob {
+    jobId: string;
+    s3Key: string;
+    userId: string;
+}
+
+
+export const createAgentJob = async (
     userQuestion: string,
     documentId: string,
     userId: string
-) => {
-    const jobId = crypto.randomUUID();
+): Promise<AgentJob> => {
     const userQueryText = userQuestion.trim();
     if (!userQueryText) {
         throw new ApiError(400, "User question is required");
@@ -25,7 +31,7 @@ export const askAgentService = async (
     }
 
     const uid = userId.toString();
-    logger.info(`askAgentService started for doc ${documentId} by user ${uid}`);
+    logger.info(`createAgentJob started for doc ${documentId} by user ${uid}`);
 
     const document = await Document.findById(documentId)
         .select("authorId collaborators")
@@ -43,14 +49,12 @@ export const askAgentService = async (
         throw new ApiError(403, "You do not have access to this document");
     }
 
-    logger.info(`Parsing XML for doc ${documentId}`);
     const documentText = await xmlParser(documentId);
     if (!documentText) {
         throw new ApiError(400, "Document is empty");
     }
 
-    logger.info(`Uploading payload to S3 for doc ${documentId}`);
-    const objectId = await uploadToS3({
+    const s3Key = await uploadToS3({
         document: documentText,
         userQuery: userQueryText,
         metadata: {
@@ -59,16 +63,10 @@ export const askAgentService = async (
         },
     });
 
-    logger.info(`Enqueuing syncwriteJob for doc ${documentId} (objectId: ${objectId})`);
-    await publishAIJob({
-        jobId: jobId,
-        s3Key: objectId,
-        userId: uid,
-    });
+    return { jobId: randomUUID(), s3Key, userId: uid };
+};
 
-    return new ApiResponse(
-        202,
-        {},
-        "Job added successfully"
-    );
+export const dispatchAgentJob = async (job: AgentJob): Promise<void> => {
+    logger.info(`Publishing AI job ${job.jobId} (s3Key: ${job.s3Key})`);
+    await publishAIJob(job);
 };

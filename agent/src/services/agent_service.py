@@ -46,6 +46,7 @@ def handle_ai_job(message: dict[str, Any], s3_client: S3Client) -> dict[str, Any
                 what_failed="invalid_s3_payload",
                 where_failed="handle_ai_job",
             )
+        print(s3_context)
 
         initial_state: AgentState = {
             "documentContent": s3_context.document,

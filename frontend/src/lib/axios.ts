@@ -1,7 +1,7 @@
 import axios, { type AxiosRequestConfig, type AxiosResponse } from "axios";
 import { useAuthStore } from "@/store/useAuthStore";
 
-const getBaseUrl = () => {
+export const getBaseUrl = () => {
     if (import.meta.env.PROD) {
         console.log("Production");
         return "https://api-syncwrite.tanmayshirbhayye.tech/api/v1";
