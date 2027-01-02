@@ -12,6 +12,22 @@ from src.workers.producer import send_reply
 logger = get_logger(__name__)
 
 
+def _resolve_thread_id(message: dict[str, Any]) -> str:
+    """Build a stable thread_id per document+user so InMemorySaver retains chat history across turns."""
+    explicit_thread = message.get("threadId") or message.get("thread_id")
+    if isinstance(explicit_thread, str) and explicit_thread.strip():
+        return explicit_thread.strip()
+
+    document_id = message.get("documentId") or message.get("document_id")
+    user_id = message.get("userId") or message.get("user_id")
+
+    if document_id and user_id:
+        return f"{document_id}:{user_id}"
+    if user_id:
+        return f"user:{user_id}"
+    return str(message.get("jobId") or "default")
+
+
 def handle_ai_job(message: dict[str, Any], s3_client: S3Client) -> dict[str, Any]:
     logger.info("Received job message: %s", message)
 
@@ -35,6 +51,7 @@ def handle_ai_job(message: dict[str, Any], s3_client: S3Client) -> dict[str, Any
         )
 
     s3_key = s3_key.strip()
+    thread_id = _resolve_thread_id(message)
 
     try:
         data = s3_client.get_data(s3_key)
@@ -46,7 +63,6 @@ def handle_ai_job(message: dict[str, Any], s3_client: S3Client) -> dict[str, Any
                 what_failed="invalid_s3_payload",
                 where_failed="handle_ai_job",
             )
-        print(s3_context)
 
         initial_state: AgentState = {
             "documentContent": s3_context.document,
@@ -54,7 +70,9 @@ def handle_ai_job(message: dict[str, Any], s3_client: S3Client) -> dict[str, Any
             "query_type": "qa",
             "result": None,
         }
-        final_state = graph.invoke(initial_state)
+
+        config = {"configurable": {"thread_id": thread_id}}
+        final_state = graph.invoke(initial_state, config=config)
 
         node_result = final_state.get("result") or {}
         answer = (
@@ -73,9 +91,11 @@ def handle_ai_job(message: dict[str, Any], s3_client: S3Client) -> dict[str, Any
         )
 
         logger.info(
-            "Job completed | jobId=%s query_type=%s",
+            "Job completed | jobId=%s thread_id=%s query_type=%s history_len=%d",
             job_id,
+            thread_id,
             final_state.get("query_type"),
+            len(final_state.get("messages", [])),
         )
         return reply_payload
 

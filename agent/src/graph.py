@@ -1,4 +1,5 @@
 from langgraph.graph import END, START, StateGraph
+from langgraph.checkpoint.memory import InMemorySaver
 
 from src.nodes.classifier_node import classifier_node
 from src.nodes.edit_node import edit_node
@@ -24,4 +25,5 @@ builder.add_conditional_edges(
 builder.add_edge("qa", END)
 builder.add_edge("edit", END)
 
-graph = builder.compile()
+checkpointer = InMemorySaver()
+graph = builder.compile(checkpointer=checkpointer)

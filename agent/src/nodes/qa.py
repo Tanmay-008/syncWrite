@@ -1,6 +1,10 @@
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+
 from src.llm import llm
 from src.prompts import QA_NODE_PROMPT
 from src.schemas.agent_state import AgentState
+
+MAX_HISTORY_MESSAGES = 10
 
 
 def qa_node(state: AgentState) -> dict:
@@ -23,14 +27,15 @@ def qa_node(state: AgentState) -> dict:
             }
         }
 
+    history = state.get("messages", [])[-MAX_HISTORY_MESSAGES:]
+
     qa_llm = llm(tier="fast")
     response = qa_llm.invoke(
         [
-            ("system", QA_NODE_PROMPT),
-            (
-                "human",
-                f"<document>\n{document}\n</document>\n\n<user_query>\n{user_query}\n</user_query>",
-            ),
+            SystemMessage(content=QA_NODE_PROMPT),
+            SystemMessage(content=f"<document>\n{document}\n</document>"),
+            *history,
+            HumanMessage(content=user_query),
         ]
     )
 
@@ -39,5 +44,9 @@ def qa_node(state: AgentState) -> dict:
         "result": {
             "type": "qa",
             "content": answer,
-        }
+        },
+        "messages": [
+            HumanMessage(content=user_query),
+            AIMessage(content=answer),
+        ],
     }
